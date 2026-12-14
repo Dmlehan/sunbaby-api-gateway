@@ -1,0 +1,73 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: sunbaby-api-gateway
+  threads:
+    virtual:
+      enabled: true
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URI:http://localhost:8888}
+  cloud:
+    config:
+      fail-fast: false
+      retry:
+        initial-interval: 1000
+        max-attempts: 3
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          routes:
+            - id: student-service-auth-jwks
+              uri: lb://sunbaby-student-service
+              predicates:
+                - Path=/.well-known/jwks.json,/api/v1/auth/**
+            - id: student-service-domain
+              uri: lb://sunbaby-student-service
+              predicates:
+                - Path=/api/v1/users/**,/api/v1/students/**,/api/v1/academic-levels/**,/api/v1/batches/**,/api/v1/attendance/**
+            - id: payment-service-domain
+              uri: lb://sunbaby-payment-service
+              predicates:
+                - Path=/api/v1/fee-structures/**,/api/v1/payments/**
+            - id: exam-service-domain
+              uri: lb://sunbaby-exam-service
+              predicates:
+                - Path=/api/v1/grading-scales/**,/api/v1/exams/**,/api/v1/results/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 10
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+info:
+  app:
+    name: Sun Baby API Gateway
+    course: ITS 2130 Enterprise Cloud Architecture
+    java-version: ${java.version}
